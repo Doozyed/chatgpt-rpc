@@ -5,7 +5,7 @@
   "type": "module",
   "license": "MIT",
   "bin": {
-    "chatgpt-rpc": "./bin/chatgpt-rpc.js"
+    "chatgpt-rpc": "bin/chatgpt-rpc.js"
   },
   "files": [
     "bin",
