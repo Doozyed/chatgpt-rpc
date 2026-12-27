@@ -26,7 +26,7 @@ function blossom(cx, cy, size, fill, opacity = 1) {
 const tile = (bg) => `<rect x="${TILE.x}" y="${TILE.y}" width="${TILE.w}" height="${TILE.h}" rx="${TILE.rx}" fill="${bg}"/>`;
 const svg = (body) => `<svg xmlns="http://www.w3.org/2000/svg" width="${SIZE}" height="${SIZE}" viewBox="0 0 ${SIZE} ${SIZE}">${body}</svg>`;
 
-// --- the four states -------------------------------------------------------
+// --- the state tiles (256 px) -----------------------------------------------
 const IDLE = svg(`${tile(BG_DARK)}${blossom(128, 128, 132, '#94959b')}`);
 
 const THINK_FRAMES = 6;
@@ -64,25 +64,25 @@ function findBrowser() {
   return hit;
 }
 
-function shoot(svgs) {
+function shoot(svgs, size = SIZE) {
   const dir = mkdtempSync(join(tmpdir(), 'chatgpt-rpc-icons-'));
   try {
-    const width = SIZE * svgs.length;
+    const width = size * svgs.length;
     const html = `<!doctype html><meta charset="utf-8"><style>html,body{margin:0;padding:0;background:transparent;overflow:hidden}.f{position:absolute;top:0;left:0}</style>` +
-      svgs.map((s, i) => `<div class="f" style="transform:translateX(${i * SIZE}px)">${s}</div>`).join('');
+      svgs.map((s, i) => `<div class="f" style="transform:translateX(${i * size}px)">${s}</div>`).join('');
     writeFileSync(join(dir, 'sheet.html'), html);
     const out = join(dir, 'sheet.png');
     const args = ['--headless=new', '--disable-gpu', '--hide-scrollbars', '--no-first-run', '--no-default-browser-check',
       '--default-background-color=00000000', '--force-device-scale-factor=1', `--user-data-dir=${join(dir, 'profile')}`,
-      `--window-size=${width},${SIZE}`, `--screenshot=${out}`, 'file:///' + join(dir, 'sheet.html').replace(/\\/g, '/')];
+      `--window-size=${width},${size}`, `--screenshot=${out}`, 'file:///' + join(dir, 'sheet.html').replace(/\\/g, '/')];
     const errFile = join(dir, 'err.log');
     const fd = openSync(errFile, 'w');
     const res = spawnSync(findBrowser(), args, { stdio: ['ignore', fd, fd], timeout: 60_000, windowsHide: true });
     closeSync(fd);
     if (!existsSync(out)) throw new Error('browser produced no screenshot: ' + (readFileSync(errFile, 'utf8').slice(-300) || res.error?.message));
     const img = decodePng(readFileSync(out));
-    if (img.width !== width || img.height !== SIZE) throw new Error(`sheet is ${img.width}x${img.height}, wanted ${width}x${SIZE}`);
-    return svgs.map((_, i) => crop(img, i * SIZE, 0, SIZE, SIZE));
+    if (img.width !== width || img.height !== size) throw new Error(`sheet is ${img.width}x${img.height}, wanted ${width}x${size}`);
+    return svgs.map((_, i) => crop(img, i * size, 0, size, size));
   } finally {
     try { rmSync(dir, { recursive: true, force: true }); } catch { /* best-effort */ }
   }
@@ -236,3 +236,13 @@ writeFileSync(join(assets, 'chatgpt-working.gif'), encodeGif({
   frames: workFrames.map((f) => toIndices(f, BG_GREEN)), delayCs: 11,
 }));
 for (const f of ['chatgpt-idle.png', 'chatgpt-thinking.gif', 'chatgpt-working.gif']) console.log(f, readFileSync(join(assets, f)).length, 'bytes');
+
+// --- Discord application icon (512 px, full-bleed) ----------------------------
+// This is the icon next to your name in Discord voice chats and anywhere Discord
+// shows the app behind the activity. It comes from the Discord application (the
+// clientId in config.json), not from the card's images.* URLs.
+const APP_SIZE = 512;
+const APP_ICON = `<svg xmlns="http://www.w3.org/2000/svg" width="${APP_SIZE}" height="${APP_SIZE}" viewBox="0 0 ${APP_SIZE} ${APP_SIZE}"><rect width="${APP_SIZE}" height="${APP_SIZE}" fill="${BG_GREEN}"/>${blossom(256, 256, 292, '#ffffff')}</svg>`;
+const appIcon = shoot([APP_ICON], APP_SIZE)[0];
+writeFileSync(join(assets, 'chatgpt-app-icon.png'), encodePng(appIcon));
+console.log('chatgpt-app-icon.png', readFileSync(join(assets, 'chatgpt-app-icon.png')).length, 'bytes');

@@ -133,6 +133,21 @@ files as Rich Presence art assets on your own Discord application and use the as
 The blossom and the ChatGPT name are OpenAI trademarks; these icons are a personal fan-made status
 set and this project is not affiliated with OpenAI or Discord.
 
+### The voice-chat icon
+
+The icon Discord shows next to your name in a voice channel is the **Discord application's own
+icon** — it belongs to the application behind `clientId`, not to `images.*`. To make it a ChatGPT
+icon:
+
+1. Open <https://discord.com/developers/applications> → **New Application** (name it `ChatGPT` or
+   anything you like — the card text still comes from `appName`).
+2. Upload `assets/chatgpt-app-icon.png` (512×512, green tile with the white blossom) as the
+   **App Icon** and save.
+3. Copy the **Application ID** into `clientId` in `~/.chatgpt-rpc/config.json`.
+4. `chatgpt-rpc restart`.
+
+Discord can take a few minutes to refresh the icon everywhere after you change it.
+
 ## How it works
 
 1. ChatGPT desktop and Codex CLI append every turn to `~/.codex/sessions/YYYY/MM/DD/rollout-*.jsonl`:
