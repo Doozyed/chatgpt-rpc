@@ -9,7 +9,7 @@ import { codexHome, currentSession, listRollouts } from './codex.js';
 import { candidatePaths } from './discord-ipc.js';
 import {
   installAutostart, removeAutostart, autostartInstalled, startDaemon, stopDaemon, daemonRunning, VERSION,
-  IS_NPX, promoteNpxToGlobal, installMcp, removeMcp, mcpInstalled, mcpScript,
+  IS_NPX, promoteNpxToGlobal, installMcp, removeMcp, mcpInstalled, binScript,
 } from './install.js';
 
 const HELP = `chatgpt-rpc ${VERSION} — Discord Rich Presence for ChatGPT (desktop app) and Codex CLI
@@ -86,7 +86,7 @@ async function cmdSetup(args) {
     console.log('mcp        skipped — codex CLI not found on PATH');
   } else {
     console.log('mcp        could not register with Codex; add it by hand:');
-    console.log(`           codex mcp add chatgpt-rpc -- "${process.execPath}" "${mcpScript()}"`);
+    console.log(`           codex mcp add chatgpt-rpc -- "${process.execPath}" "${binScript()}" mcp`);
   }
   if (daemonRunning()) await stopDaemon(); // restart so it runs from the install we just settled on
   const res = await startDaemon();

@@ -43,7 +43,7 @@ That is the whole install, the same way `npx claude-rpc@latest setup` works: it 
 global `npm install -g chatgpt-rpc` (so nothing points into npx's evictable cache), writes
 `~/.chatgpt-rpc/config.json`, adds an autostart entry (Windows `Run` key, macOS LaunchAgent, Linux
 systemd user unit), registers the **`chatgpt-rpc` MCP server with Codex**
-(`codex mcp add chatgpt-rpc -- node …/src/mcp.js`), and starts the background daemon. Then open
+(`codex mcp add chatgpt-rpc -- node …/bin/chatgpt-rpc.js mcp`), and starts the background daemon. Then open
 ChatGPT. After that the card and the MCP tools are just there.
 
 | Other ways | |

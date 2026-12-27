@@ -19,7 +19,7 @@ export const IS_NPX = /[\\/]_npx[\\/]/i.test(ROOT);
 let activeRoot = ROOT;
 export function activeInstallRoot() { return activeRoot; }
 export function daemonScript() { return path.join(activeRoot, 'src', 'daemon.js'); }
-export function mcpScript() { return path.join(activeRoot, 'src', 'mcp.js'); }
+export function binScript() { return path.join(activeRoot, 'bin', 'chatgpt-rpc.js'); }
 
 const RUN_KEY = 'HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run';
 const RUN_VALUE = 'ChatGPTRPC';
@@ -104,18 +104,20 @@ export function mcpInstalled() {
   return !r.error && r.status === 0;
 }
 
-// `codex mcp add chatgpt-rpc -- <node> <path>/src/mcp.js` (replaces any old entry).
+// `codex mcp add chatgpt-rpc -- <node> <bin>/chatgpt-rpc.js mcp` (replaces any old entry).
+// The entrypoint is the CLI bin + `mcp` subcommand — pointing Codex at src/mcp.js
+// directly only loads the module and exits.
 export function installMcp() {
   const probe = runCodex(['--version']);
   if (probe.error || probe.status !== 0) return { ok: false, reason: 'no-codex' };
   runCodex(['mcp', 'remove', 'chatgpt-rpc']);
-  const command = process.execPath, script = mcpScript();
-  const r = runCodex(['mcp', 'add', 'chatgpt-rpc', '--', command, script]);
+  const command = process.execPath, args = [binScript(), 'mcp'];
+  const r = runCodex(['mcp', 'add', 'chatgpt-rpc', '--', command, ...args]);
   if (r.error || r.status !== 0) {
     const detail = ((r.stderr || r.stdout || (r.error && r.error.message) || '') + '').trim().slice(-200);
-    return { ok: false, reason: 'add-failed', detail, command, script };
+    return { ok: false, reason: 'add-failed', detail, command, args };
   }
-  return { ok: true, command, script };
+  return { ok: true, command, args };
 }
 
 export function removeMcp() {

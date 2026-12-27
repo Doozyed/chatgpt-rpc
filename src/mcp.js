@@ -263,3 +263,6 @@ export function runMcpServer({ input = process.stdin, output = process.stdout, d
   input.on('error', () => { if (live) process.exit(0); });
   if (live) process.stderr.write(`chatgpt-rpc MCP server v${MCP_VERSION} ready (stdio)\n`);
 }
+
+// `node src/mcp.js` works on its own too (the CLI's `mcp` command and `bin/chatgpt-rpc.js mcp` go through runMcpServer directly).
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) runMcpServer();
