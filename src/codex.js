@@ -366,3 +366,19 @@ export function pickSession(entries, { now = Date.now(), staleMs = 10 * 60_000 }
   if (busy.length) return busy[0];
   return [...fresh].sort((a, b) => b.mtimeMs - a.mtimeMs)[0];
 }
+
+// One-shot discovery for `status`, `preview` and the MCP server: the thread the
+// Discord card would show right now, or null when nothing is fresh.
+export async function currentSession({ staleMin = 10, now = Date.now(), home = codexHome() } = {}) {
+  const staleMs = Math.max(1, Number(staleMin) || 10) * 60_000;
+  const files = listRollouts(home, { maxAgeMs: staleMs, now });
+  const entries = [];
+  for (const f of files) {
+    let rec;
+    try { rec = await readRollout(f.path, undefined); } catch { continue; }
+    if (!rec) continue;
+    if (rec.meta && !isUserThread(rec.meta)) continue;
+    entries.push({ path: f.path, mtimeMs: rec.mtimeMs, state: rec.state });
+  }
+  return pickSession(entries, { now, staleMs });
+}

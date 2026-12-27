@@ -5,23 +5,29 @@ import path from 'node:path';
 import net from 'node:net';
 import { loadConfig, ensureConfigFile, updateConfig, configPath, rpcHome } from './config.js';
 import { buildActivity, sanitizeActivity, prettyModel } from './presence.js';
-import { codexHome, listRollouts, readRollout, isUserThread, pickSession } from './codex.js';
+import { codexHome, currentSession, listRollouts } from './codex.js';
 import { candidatePaths } from './discord-ipc.js';
-import { installAutostart, removeAutostart, autostartInstalled, startDaemon, stopDaemon, daemonRunning, VERSION } from './install.js';
+import {
+  installAutostart, removeAutostart, autostartInstalled, startDaemon, stopDaemon, daemonRunning, VERSION,
+  IS_NPX, promoteNpxToGlobal, installMcp, removeMcp, mcpInstalled, mcpScript,
+} from './install.js';
 
 const HELP = `chatgpt-rpc ${VERSION} — Discord Rich Presence for ChatGPT (desktop app) and Codex CLI
 
 Usage: chatgpt-rpc <command>
 
-  setup            Write config, add autostart, start the daemon
+  setup            Install (globally when run via npx), write config, add autostart,
+                   register the MCP server with Codex, start the daemon
   start            Start the daemon
   stop             Stop the daemon and clear the Discord card
   restart          Stop, then start
   status           Show daemon, Discord and live session state
   preview          Print the card that would be sent right now
   private [on|off] Hide project names on the card
+  mcp              Run the chatgpt-rpc MCP server on stdio (Codex starts this for you)
   doctor           Check everything the daemon needs
-  uninstall        Stop the daemon and remove autostart (--purge deletes config/logs too)
+  uninstall        Stop the daemon, remove autostart and the Codex MCP entry
+                   (--purge deletes config/logs too)
   version          Print the version
   help             Show this help
 `;
@@ -34,21 +40,6 @@ function statePath() { return path.join(rpcHome(), 'state.json'); }
 
 function readJson(p) {
   try { return JSON.parse(fs.readFileSync(p, 'utf8')); } catch { return null; }
-}
-
-async function currentSession(cfg) {
-  const now = Date.now();
-  const staleMs = Math.max(1, Number(cfg.staleMin) || 10) * 60_000;
-  const files = listRollouts(codexHome(), { maxAgeMs: staleMs, now });
-  const entries = [];
-  for (const f of files) {
-    let rec;
-    try { rec = await readRollout(f.path, undefined); } catch { continue; }
-    if (!rec) continue;
-    if (rec.meta && !isUserThread(rec.meta)) continue;
-    entries.push({ path: f.path, mtimeMs: rec.mtimeMs, state: rec.state });
-  }
-  return pickSession(entries, { now, staleMs });
 }
 
 function probeDiscord(timeoutMs = 400) {
@@ -64,6 +55,18 @@ function probeDiscord(timeoutMs = 400) {
 
 async function cmdSetup(args) {
   const noAutostart = args.includes('--no-autostart');
+  // Under `npx` the code we're running from lives in npm's evictable cache —
+  // promote to a real global install first so autostart and the MCP entry survive.
+  if (IS_NPX) {
+    const promo = promoteNpxToGlobal();
+    if (!promo.ok) {
+      console.log(fail(`could not install globally${promo.error ? ` (${promo.error})` : ''}`));
+      console.log('       run this once, then you are set: npm install -g chatgpt-rpc && chatgpt-rpc setup');
+      process.exitCode = 1;
+      return;
+    }
+    console.log(`installed  chatgpt-rpc@${VERSION} (npm global)${promo.installed ? '' : ' — already present'}`);
+  }
   const cfgFile = ensureConfigFile();
   console.log(`config     ${cfgFile.path}${cfgFile.created ? ' (created)' : ''}`);
   console.log(`codex dir  ${codexHome()}`);
@@ -76,11 +79,22 @@ async function cmdSetup(args) {
       console.log(`autostart  could not be installed (${e.message}); run "chatgpt-rpc start" yourself`);
     }
   }
+  const mcp = installMcp();
+  if (mcp.ok) {
+    console.log('mcp        chatgpt-rpc registered with Codex (check: codex mcp list)');
+  } else if (mcp.reason === 'no-codex') {
+    console.log('mcp        skipped — codex CLI not found on PATH');
+  } else {
+    console.log('mcp        could not register with Codex; add it by hand:');
+    console.log(`           codex mcp add chatgpt-rpc -- "${process.execPath}" "${mcpScript()}"`);
+  }
+  if (daemonRunning()) await stopDaemon(); // restart so it runs from the install we just settled on
   const res = await startDaemon();
   console.log(res.pid ? `daemon     ${res.started ? 'started' : 'already running'} (pid ${res.pid})` : 'daemon     failed to start — check ~/.chatgpt-rpc/daemon.log');
   console.log('');
   console.log('Open the ChatGPT desktop app (or run codex). While a chat is working, thinking');
-  console.log('or idle, your Discord profile shows "Playing ChatGPT".');
+  console.log('or idle, your Discord profile shows "Playing ChatGPT". Codex can now call the');
+  console.log('chatgpt-rpc MCP tools (plan limits, current session, recent threads, lifetime stats).');
   console.log('');
   console.log('  chatgpt-rpc status    what the card says right now');
   console.log('  chatgpt-rpc private   hide project names');
@@ -135,7 +149,7 @@ function cmdStatus() {
 async function cmdPreview() {
   const { config, error } = loadConfig();
   if (error) console.log(warn(`config.json: ${error}`));
-  const pick = await currentSession(config);
+  const pick = await currentSession({ staleMin: config.staleMin });
   if (!pick) { console.log('No active ChatGPT/Codex session in the last ' + (config.staleMin || 10) + ' minutes.'); return; }
   const activity = sanitizeActivity(buildActivity(pick.state, config, Date.now()));
   console.log(JSON.stringify(activity, null, 2));
@@ -181,6 +195,10 @@ async function cmdDoctor() {
   try { auto = autostartInstalled(); } catch { auto = false; }
   report(auto ? ok('autostart: installed') : warn('autostart: not installed (run "chatgpt-rpc setup")'));
 
+  let mcp = false;
+  try { mcp = mcpInstalled(); } catch { mcp = false; }
+  report(mcp ? ok('mcp: chatgpt-rpc registered with Codex (codex mcp get chatgpt-rpc)') : warn('mcp: not registered with Codex (run "chatgpt-rpc setup")'));
+
   report(ok(`client id: ${config.clientId} (app name shown: "${config.appName}")`));
   report(ok(`images: idle=${config.images.idle}`));
   report(ok(`        thinking=${config.images.thinking}`));
@@ -195,6 +213,9 @@ async function cmdUninstall(args) {
   let removed = false;
   try { removed = removeAutostart(); } catch { removed = false; }
   console.log(removed ? ok('autostart removed') : ok('autostart was not installed'));
+  let mcpRemoved = false;
+  try { mcpRemoved = removeMcp(); } catch { mcpRemoved = false; }
+  console.log(mcpRemoved ? ok('mcp entry removed from Codex') : ok('mcp entry not present (or codex not installed)'));
   if (args.includes('--purge')) {
     try { fs.rmSync(rpcHome(), { recursive: true, force: true }); console.log(ok(`deleted ${rpcHome()}`)); } catch (e) { console.log(warn(`could not delete ${rpcHome()}: ${e.message}`)); }
   } else {
@@ -212,6 +233,11 @@ async function main() {
     case 'status': return cmdStatus();
     case 'preview': return cmdPreview();
     case 'private': return cmdPrivate(rest);
+    case 'mcp': {
+      const { runMcpServer } = await import('./mcp.js');
+      runMcpServer();
+      return;
+    }
     case 'doctor': return cmdDoctor();
     case 'uninstall': return cmdUninstall(rest);
     case 'version': case '--version': case '-v': console.log(VERSION); return;

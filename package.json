@@ -1,7 +1,7 @@
 {
   "name": "chatgpt-rpc",
-  "version": "0.1.0",
-  "description": "Discord Rich Presence for ChatGPT (desktop app) and Codex CLI — live model, project, tool, tokens and plan usage, with ChatGPT icons.",
+  "version": "0.2.0",
+  "description": "Discord Rich Presence for ChatGPT (desktop app) and Codex CLI — live model, project, tool, tokens and plan usage, with ChatGPT icons, plus an MCP server for your usage stats.",
   "type": "module",
   "license": "MIT",
   "bin": {
@@ -31,6 +31,8 @@
     "openai",
     "discord",
     "discord-rpc",
-    "rich-presence"
+    "rich-presence",
+    "mcp",
+    "model-context-protocol"
   ]
 }

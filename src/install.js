@@ -1,14 +1,25 @@
-// Autostart entries and daemon process control (start / stop / running).
+// Autostart entries, daemon process control (start / stop / running), npx →
+// global promotion, and Codex MCP registration.
 import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
-import { spawn, execFileSync } from 'node:child_process';
+import { spawn, spawnSync, execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { rpcHome } from './config.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-export const daemonPath = path.join(here, 'daemon.js');
-export const VERSION = JSON.parse(fs.readFileSync(path.join(here, '..', 'package.json'), 'utf8')).version;
+export const ROOT = path.resolve(here, '..');
+export const VERSION = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8')).version;
+
+// `npx chatgpt-rpc setup` runs from npm's throwaway `_npx/<hash>/node_modules`
+// cache, which npm can evict at any time. Everything that outlives the process
+// (autostart entry, MCP registration) must point at a real install, so setup
+// promotes an npx run to a global install first and repoints `activeRoot` there.
+export const IS_NPX = /[\\/]_npx[\\/]/i.test(ROOT);
+let activeRoot = ROOT;
+export function activeInstallRoot() { return activeRoot; }
+export function daemonScript() { return path.join(activeRoot, 'src', 'daemon.js'); }
+export function mcpScript() { return path.join(activeRoot, 'src', 'mcp.js'); }
 
 const RUN_KEY = 'HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run';
 const RUN_VALUE = 'ChatGPTRPC';
@@ -30,6 +41,87 @@ export function daemonRunning() {
   return pid && alive(pid) ? pid : null;
 }
 
+// --- npx → global -----------------------------------------------------------
+
+function npmSync(args, opts = {}) {
+  // npm is npm.cmd on Windows, so it needs a shell there; windowsHide avoids a console flash.
+  return spawnSync('npm', args, { encoding: 'utf8', windowsHide: true, shell: process.platform === 'win32', timeout: 120000, ...opts });
+}
+
+function globalNodeModules() {
+  const r = npmSync(['root', '-g'], { timeout: 15000 });
+  return r.status === 0 ? (r.stdout || '').trim() || null : null;
+}
+
+function globalInstalledVersion() {
+  try {
+    const root = globalNodeModules();
+    if (!root) return null;
+    const pkg = JSON.parse(fs.readFileSync(path.join(root, 'chatgpt-rpc', 'package.json'), 'utf8'));
+    return typeof pkg.version === 'string' ? pkg.version : null;
+  } catch { return null; }
+}
+
+// Called by `setup` when running under npx: make sure the same version is
+// installed globally and point activeRoot at that copy. No-op otherwise.
+export function promoteNpxToGlobal() {
+  if (!IS_NPX) return { ok: true, installed: false, root: activeRoot };
+  const root = globalNodeModules();
+  if (root && globalInstalledVersion() === VERSION) {
+    activeRoot = path.join(root, 'chatgpt-rpc');
+    return { ok: true, installed: false, root: activeRoot };
+  }
+  const r = npmSync(['install', '-g', `chatgpt-rpc@${VERSION}`]);
+  const gRoot = globalNodeModules();
+  const dir = gRoot ? path.join(gRoot, 'chatgpt-rpc') : null;
+  const error = ((r.stderr || r.stdout || (r.error && r.error.message) || '') + '').trim().split('\n').slice(-2).join(' | ').slice(0, 240);
+  if (r.error || r.status !== 0 || !dir || !fs.existsSync(path.join(dir, 'src', 'daemon.js'))) {
+    return { ok: false, installed: false, root: activeRoot, error };
+  }
+  activeRoot = dir;
+  return { ok: true, installed: true, root: activeRoot };
+}
+
+// --- Codex MCP registration ---------------------------------------------------
+
+function winQuote(a) {
+  return /[\s"&|<>^]/.test(a) ? `"${String(a).replace(/"/g, '\\"')}"` : String(a);
+}
+
+function runCodex(args) {
+  const res = spawnSync('codex', args, { encoding: 'utf8', windowsHide: true, timeout: 30000 });
+  if (!(res.error && res.error.code === 'ENOENT' && process.platform === 'win32')) return res;
+  // An npm-installed codex is a .cmd shim, which CreateProcess cannot run directly.
+  const line = ['codex', ...args].map(winQuote).join(' ');
+  return spawnSync(process.env.ComSpec || 'cmd.exe', ['/d', '/s', '/c', line], { encoding: 'utf8', windowsHide: true, timeout: 30000 });
+}
+
+export function mcpInstalled() {
+  const r = runCodex(['mcp', 'get', 'chatgpt-rpc']);
+  return !r.error && r.status === 0;
+}
+
+// `codex mcp add chatgpt-rpc -- <node> <path>/src/mcp.js` (replaces any old entry).
+export function installMcp() {
+  const probe = runCodex(['--version']);
+  if (probe.error || probe.status !== 0) return { ok: false, reason: 'no-codex' };
+  runCodex(['mcp', 'remove', 'chatgpt-rpc']);
+  const command = process.execPath, script = mcpScript();
+  const r = runCodex(['mcp', 'add', 'chatgpt-rpc', '--', command, script]);
+  if (r.error || r.status !== 0) {
+    const detail = ((r.stderr || r.stdout || (r.error && r.error.message) || '') + '').trim().slice(-200);
+    return { ok: false, reason: 'add-failed', detail, command, script };
+  }
+  return { ok: true, command, script };
+}
+
+export function removeMcp() {
+  const r = runCodex(['mcp', 'remove', 'chatgpt-rpc']);
+  return !r.error && r.status === 0;
+}
+
+// --- login autostart ------------------------------------------------------------
+
 function xmlEscape(s) {
   return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 }
@@ -40,7 +132,7 @@ function systemdPath() { return path.join(os.homedir(), '.config', 'systemd', 'u
 // → the path/key written, or throws with a readable message.
 export function installAutostart() {
   if (process.platform === 'win32') {
-    const cmd = `"${process.execPath}" "${daemonPath}"`;
+    const cmd = `"${process.execPath}" "${daemonScript()}"`;
     execFileSync('reg', ['add', RUN_KEY, '/v', RUN_VALUE, '/t', 'REG_SZ', '/d', cmd, '/f'], { stdio: 'ignore' });
     return `${RUN_KEY}\\${RUN_VALUE}`;
   }
@@ -51,7 +143,7 @@ export function installAutostart() {
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
   <key>Label</key><string>${LABEL}</string>
-  <key>ProgramArguments</key><array><string>${xmlEscape(process.execPath)}</string><string>${xmlEscape(daemonPath)}</string></array>
+  <key>ProgramArguments</key><array><string>${xmlEscape(process.execPath)}</string><string>${xmlEscape(daemonScript())}</string></array>
   <key>RunAtLoad</key><true/>
   <key>KeepAlive</key><false/>
 </dict></plist>
@@ -68,7 +160,7 @@ After=graphical-session.target
 
 [Service]
 Type=simple
-ExecStart="${process.execPath}" "${daemonPath}"
+ExecStart="${process.execPath}" "${daemonScript()}"
 Restart=on-failure
 RestartSec=10
 
@@ -112,13 +204,15 @@ export function autostartInstalled() {
   return fs.existsSync(systemdPath());
 }
 
+// --- daemon process -----------------------------------------------------------
+
 export async function startDaemon({ waitMs = 5000 } = {}) {
   const running = daemonRunning();
   if (running) return { started: false, pid: running };
   fs.mkdirSync(rpcHome(), { recursive: true });
   try { fs.unlinkSync(stopFile()); } catch { /* no stale stop request */ }
   try { fs.unlinkSync(pidFile()); } catch { /* no stale pid */ }
-  const child = spawn(process.execPath, [daemonPath], { detached: true, stdio: 'ignore', windowsHide: true, cwd: rpcHome() });
+  const child = spawn(process.execPath, [daemonScript()], { detached: true, stdio: 'ignore', windowsHide: true, cwd: rpcHome() });
   child.unref();
   const until = Date.now() + waitMs;
   while (Date.now() < until) {

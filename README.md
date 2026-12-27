@@ -33,39 +33,65 @@ On Discord, a card that follows what ChatGPT is doing:
 
 ## Install
 
-From this folder:
+One command:
 
 ```bash
-node bin/chatgpt-rpc.js setup
+npx chatgpt-rpc@latest setup
 ```
 
-`setup` writes `~/.chatgpt-rpc/config.json`, adds an autostart entry (Windows `Run` key, macOS
-LaunchAgent, Linux systemd user unit) and starts the background daemon. Then open ChatGPT.
+That is the whole install, the same way `npx claude-rpc@latest setup` works: it promotes itself to a
+global `npm install -g chatgpt-rpc` (so nothing points into npx's evictable cache), writes
+`~/.chatgpt-rpc/config.json`, adds an autostart entry (Windows `Run` key, macOS LaunchAgent, Linux
+systemd user unit), registers the **`chatgpt-rpc` MCP server with Codex**
+(`codex mcp add chatgpt-rpc -- node …/src/mcp.js`), and starts the background daemon. Then open
+ChatGPT. After that the card and the MCP tools are just there.
 
-Other ways to drive it:
+| Other ways | |
+| --- | --- |
+| Already global | `npm install -g chatgpt-rpc && chatgpt-rpc setup` |
+| From this checkout | `node bin/chatgpt-rpc.js setup` |
+| No autostart | `npx chatgpt-rpc@latest setup --no-autostart` |
 
 ```bash
-node bin/chatgpt-rpc.js start
-node bin/chatgpt-rpc.js stop
-node bin/chatgpt-rpc.js status
+chatgpt-rpc start | stop | restart | status
 ```
-
-(If you publish the package or `npm link` it, the same commands are `chatgpt-rpc setup|start|stop|status|…`.)
 
 ## Commands
 
 | Command | What it does |
 | --- | --- |
-| `setup [--no-autostart]` | Write config, add autostart, start the daemon |
+| `setup [--no-autostart]` | Install (globally when run via npx), write config, add autostart, register the Codex MCP server, start the daemon |
 | `start` / `stop` / `restart` | Control the background daemon (`stop` clears the Discord card) |
 | `status` | Daemon, Discord connection, live session and the exact card text |
 | `preview` | Print the activity JSON that would be sent right now |
 | `private [on\|off]` | Hide project folder names on the card |
-| `doctor` | Check Node, config, `~/.codex`, Discord IPC, daemon, autostart |
-| `uninstall [--purge]` | Stop the daemon, remove autostart; `--purge` also deletes `~/.chatgpt-rpc` |
+| `mcp` | Run the MCP server on stdio (Codex launches this for you) |
+| `doctor` | Check Node, config, `~/.codex`, Discord IPC, daemon, autostart, MCP registration |
+| `uninstall [--purge]` | Stop the daemon, remove autostart and the Codex MCP entry; `--purge` also deletes `~/.chatgpt-rpc` |
 
 State, logs and config live in `~/.chatgpt-rpc/` (`config.json`, `daemon.log`, `state.json`).
 Set `CHATGPT_RPC_HOME` to use a different folder, `CODEX_HOME` if your Codex data is elsewhere.
+
+## MCP server
+
+`setup` adds a stdio MCP server named `chatgpt-rpc` to Codex, so inside a ChatGPT/Codex chat you can
+just ask things like *"how much of my 5h limit is left?"* or *"what did I work on today?"*:
+
+```bash
+codex mcp list                 # chatgpt-rpc should be listed
+codex mcp remove chatgpt-rpc   # to unregister by hand (uninstall does it too)
+```
+
+It reads only local files (`~/.codex/sessions`, `session_index.jsonl`, `state_5.sqlite`):
+
+| Tool | Answers |
+| --- | --- |
+| `get_current_session` | What the Discord card shows right now: status, model, effort, project, tool, context fill, tokens, plan limits |
+| `get_plan_usage` | Latest 5-hour and weekly used %, reset times, plan type, and how fresh the snapshot is |
+| `get_recent_threads` | Recent thread names and when they were last updated (`limit` arg) |
+| `get_lifetime_stats` | All-time threads, tokens, active days, today / last 7 days, top projects and model split (needs Node 22.5+ for `node:sqlite`) |
+
+Run it by hand with `chatgpt-rpc mcp` (newline-delimited JSON-RPC over stdin/stdout).
 
 ## Configuration — `~/.chatgpt-rpc/config.json`
 
