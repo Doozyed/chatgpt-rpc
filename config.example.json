@@ -1,0 +1,24 @@
+{
+  "clientId": "1506443909406920948",
+  "appName": "ChatGPT",
+  "private": false,
+  "showElapsed": true,
+  "pollMs": 2000,
+  "staleMin": 10,
+  "minWriteGapMs": 4000,
+  "maxWritesPerWindow": 4,
+  "writeWindowMs": 20000,
+  "keepaliveSec": 60,
+  "rotationMs": 12000,
+  "buttons": [
+    {
+      "label": "Open ChatGPT →",
+      "url": "https://chatgpt.com"
+    }
+  ],
+  "images": {
+    "idle": "https://raw.githubusercontent.com/Doozyed/chatgpt-rpc/main/assets/chatgpt-idle.png",
+    "thinking": "https://raw.githubusercontent.com/Doozyed/chatgpt-rpc/main/assets/chatgpt-thinking.gif",
+    "working": "https://raw.githubusercontent.com/Doozyed/chatgpt-rpc/main/assets/chatgpt-working.gif"
+  }
+}

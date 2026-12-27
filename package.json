@@ -1,0 +1,36 @@
+{
+  "name": "chatgpt-rpc",
+  "version": "0.1.0",
+  "description": "Discord Rich Presence for ChatGPT (desktop app) and Codex CLI — live model, project, tool, tokens and plan usage, with ChatGPT icons.",
+  "type": "module",
+  "license": "MIT",
+  "bin": {
+    "chatgpt-rpc": "./bin/chatgpt-rpc.js"
+  },
+  "files": [
+    "bin",
+    "src",
+    "assets",
+    "config.example.json",
+    "LICENSE",
+    "README.md"
+  ],
+  "scripts": {
+    "start": "node src/daemon.js",
+    "setup": "node src/cli.js setup",
+    "status": "node src/cli.js status",
+    "icons": "node scripts/make-icons.mjs",
+    "test": "node --test test/"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "keywords": [
+    "chatgpt",
+    "codex",
+    "openai",
+    "discord",
+    "discord-rpc",
+    "rich-presence"
+  ]
+}
