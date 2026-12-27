@@ -44,8 +44,11 @@ export function daemonRunning() {
 // --- npx → global -----------------------------------------------------------
 
 function npmSync(args, opts = {}) {
-  // npm is npm.cmd on Windows, so it needs a shell there; windowsHide avoids a console flash.
-  return spawnSync('npm', args, { encoding: 'utf8', windowsHide: true, shell: process.platform === 'win32', timeout: 120000, ...opts });
+  // npm is npm.cmd on Windows, so it runs through the shell there. With
+  // shell:true Node wants a single command line — an args array would trigger
+  // DEP0190. Every caller passes plain tokens (no spaces), quoted anyway.
+  const line = ['npm', ...args.map((a) => (process.platform === 'win32' ? winQuote(a) : a))].join(' ');
+  return spawnSync(line, { encoding: 'utf8', windowsHide: true, shell: true, timeout: 120000, ...opts });
 }
 
 function globalNodeModules() {
