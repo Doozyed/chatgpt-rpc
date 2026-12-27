@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import net from 'node:net';
 import { loadConfig, ensureConfigFile, updateConfig, configPath, rpcHome } from './config.js';
-import { buildActivity, sanitizeActivity, prettyModel, fmtCompact } from './presence.js';
+import { buildActivity, sanitizeActivity, prettyModel } from './presence.js';
 import { codexHome, listRollouts, readRollout, isUserThread, pickSession } from './codex.js';
 import { candidatePaths } from './discord-ipc.js';
 import { installAutostart, removeAutostart, autostartInstalled, startDaemon, stopDaemon, daemonRunning, VERSION } from './install.js';
