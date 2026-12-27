@@ -10,10 +10,11 @@ import os from 'node:os';
 export const ICONS_BASE = 'https://raw.githubusercontent.com/Doozyed/chatgpt-rpc/main/assets';
 
 export const DEFAULT_CONFIG = {
-  // Application ID used for the local Discord RPC handshake. The activity's
-  // `name` (appName) is what Discord shows next to "Playing", so any valid
-  // application ID works — point this at your own Discord app if you like.
-  clientId: '1506443909406920948',
+  // Application ID used for the local Discord RPC handshake. This is the
+  // chatgpt-rpc Discord application (icon: the ChatGPT blossom), so the badge
+  // Discord shows next to your name in voice chats is a ChatGPT icon. The
+  // activity's `name` (appName) is what Discord prints after "Playing".
+  clientId: '1586851435625320598',
   appName: 'ChatGPT',
   // Hide project folder names on the card.
   private: false,
