@@ -27,7 +27,19 @@ const tile = (bg) => `<rect x="${TILE.x}" y="${TILE.y}" width="${TILE.w}" height
 const svg = (body) => `<svg xmlns="http://www.w3.org/2000/svg" width="${SIZE}" height="${SIZE}" viewBox="0 0 ${SIZE} ${SIZE}">${body}</svg>`;
 
 // --- the state tiles (256 px) -----------------------------------------------
-const IDLE = svg(`${tile(BG_DARK)}${blossom(128, 128, 132, '#94959b')}`);
+// Idle: the blossom breathes slowly while three "z" letters drift up and out.
+const IDLE_FRAMES = 12;
+const idle = Array.from({ length: IDLE_FRAMES }, (_, i) => {
+  const size = 132 * (0.95 + 0.05 * Math.cos((2 * Math.PI * i) / IDLE_FRAMES));
+  const zs = [0, 1].map((n) => {
+    const t = (((i + n * (IDLE_FRAMES / 2)) % IDLE_FRAMES) / IDLE_FRAMES) / 0.75;
+    if (t >= 1) return '';
+    const opacity = t < 0.25 ? 0.6 : t < 0.7 ? 0.95 : 0.72;
+    const x = (186 + 30 * t).toFixed(1), y = (92 - 46 * t).toFixed(1), fs = (16 + 11 * t).toFixed(1);
+    return `<text x="${x}" y="${y}" font-family="Arial, Helvetica, sans-serif" font-size="${fs}" font-weight="700" text-anchor="middle" fill="#d9dade" fill-opacity="${opacity}">z</text>`;
+  }).join('');
+  return svg(`${tile(BG_DARK)}${blossom(128, 128, size, '#94959b')}${zs}`);
+});
 
 const THINK_FRAMES = 6;
 const thinking = Array.from({ length: THINK_FRAMES }, (_, i) => {
@@ -221,12 +233,16 @@ function encodeGif({ width, height, palette, frames, delayCs }) {
 }
 
 // --- build ------------------------------------------------------------------
-const sheet = shoot([IDLE, ...thinking, ...working]);
-const idle = sheet[0];
-const thinkFrames = sheet.slice(1, 1 + THINK_FRAMES);
-const workFrames = sheet.slice(1 + THINK_FRAMES, 1 + THINK_FRAMES + WORK_FRAMES);
+const idleFrames = shoot(idle);
+const sheet = shoot([...thinking, ...working]);
+const thinkFrames = sheet.slice(0, THINK_FRAMES);
+const workFrames = sheet.slice(THINK_FRAMES, THINK_FRAMES + WORK_FRAMES);
 
-writeFileSync(join(assets, 'chatgpt-idle.png'), encodePng(idle));
+writeFileSync(join(assets, 'chatgpt-idle.png'), encodePng(idleFrames[0]));
+writeFileSync(join(assets, 'chatgpt-idle.gif'), encodeGif({
+  width: SIZE, height: SIZE, palette: rampPalette(BG_DARK),
+  frames: idleFrames.map((f) => toIndices(f, BG_DARK)), delayCs: 16,
+}));
 writeFileSync(join(assets, 'chatgpt-thinking.gif'), encodeGif({
   width: SIZE, height: SIZE, palette: rampPalette(BG_DARK),
   frames: thinkFrames.map((f) => toIndices(f, BG_DARK)), delayCs: 15,
@@ -235,7 +251,7 @@ writeFileSync(join(assets, 'chatgpt-working.gif'), encodeGif({
   width: SIZE, height: SIZE, palette: rampPalette(BG_GREEN),
   frames: workFrames.map((f) => toIndices(f, BG_GREEN)), delayCs: 11,
 }));
-for (const f of ['chatgpt-idle.png', 'chatgpt-thinking.gif', 'chatgpt-working.gif']) console.log(f, readFileSync(join(assets, f)).length, 'bytes');
+for (const f of ['chatgpt-idle.png', 'chatgpt-idle.gif', 'chatgpt-thinking.gif', 'chatgpt-working.gif']) console.log(f, readFileSync(join(assets, f)).length, 'bytes');
 
 // --- Discord application icon (512 px, full-bleed) ----------------------------
 // This is the icon next to your name in Discord voice chats and anywhere Discord

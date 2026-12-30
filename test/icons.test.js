@@ -21,7 +21,7 @@ test('app icon is a 512x512 PNG', () => {
 });
 
 test('animated icons are 256x256 GIFs with the expected frame counts', () => {
-  const cases = [['chatgpt-thinking.gif', 6], ['chatgpt-working.gif', 12]];
+  const cases = [['chatgpt-idle.gif', 12], ['chatgpt-thinking.gif', 6], ['chatgpt-working.gif', 12]];
   for (const [name, frames] of cases) {
     const buf = fs.readFileSync(path.join(assets, name));
     assert.equal(buf.toString('ascii', 0, 6), 'GIF89a', name);

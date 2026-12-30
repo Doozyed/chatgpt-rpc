@@ -1,6 +1,6 @@
 {
   "name": "chatgpt-rpc",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "Discord Rich Presence for ChatGPT (desktop app) and Codex CLI — live model, project, tool, tokens and plan usage, with ChatGPT icons, plus an MCP server for your usage stats.",
   "type": "module",
   "license": "MIT",

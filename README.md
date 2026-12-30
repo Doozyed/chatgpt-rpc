@@ -120,7 +120,8 @@ badge to belong to it (see below).
 
 | File | Used for |
 | --- | --- |
-| `chatgpt-idle.png` | idle, resting card (static) |
+| `chatgpt-idle.gif` | idle - breathing blossom with drifting z's, 12 frames |
+| `chatgpt-idle.png` | first frame of the idle animation (static fallback) |
 | `chatgpt-thinking.gif` | thinking — blossom with three typing dots, 6 frames |
 | `chatgpt-working.gif` | working — blossom pulsing on ChatGPT green, 12 frames |
 | `chatgpt-app-icon.png` | 512×512 app icon for the Discord application (the badge in voice chats) |

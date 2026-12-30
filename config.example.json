@@ -17,7 +17,7 @@
     }
   ],
   "images": {
-    "idle": "https://raw.githubusercontent.com/Doozyed/chatgpt-rpc/main/assets/chatgpt-idle.png",
+    "idle": "https://raw.githubusercontent.com/Doozyed/chatgpt-rpc/main/assets/chatgpt-idle.gif",
     "thinking": "https://raw.githubusercontent.com/Doozyed/chatgpt-rpc/main/assets/chatgpt-thinking.gif",
     "working": "https://raw.githubusercontent.com/Doozyed/chatgpt-rpc/main/assets/chatgpt-working.gif"
   }

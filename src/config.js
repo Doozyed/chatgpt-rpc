@@ -33,7 +33,7 @@ export const DEFAULT_CONFIG = {
   rotationMs: 12000,
   buttons: [{ label: 'Open ChatGPT →', url: 'https://chatgpt.com' }],
   images: {
-    idle: `${ICONS_BASE}/chatgpt-idle.png`,
+    idle: `${ICONS_BASE}/chatgpt-idle.gif`,
     thinking: `${ICONS_BASE}/chatgpt-thinking.gif`,
     working: `${ICONS_BASE}/chatgpt-working.gif`,
   },
