@@ -14,7 +14,7 @@ const assets = join(here, '..', 'assets');
 const GLYPH = readFileSync(join(assets, 'openai.svg'), 'utf8').match(/\sd="([^"]+)"/)[1];
 
 const SIZE = 256;
-const TILE = { x: 8, y: 8, w: 240, h: 240, rx: 56 };
+const TILE = { x: 0, y: 0, w: 256, h: 256, rx: 0 }; // full-bleed: Discord and the site round the corners
 const BG_DARK = '#1f2023';
 const BG_GREEN = '#10a37f';
 
