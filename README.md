@@ -179,8 +179,9 @@ Discord can take a few minutes to refresh the icon everywhere after you change i
 - Covers the **ChatGPT desktop app** and **Codex CLI** (anything that writes Codex rollouts). It does
   not watch `chatgpt.com` in a browser — a browser tab writes no local session files.
 - The card shows activity from the last 10 minutes by default; older chats are not listed.
-- Windows, macOS and Linux autostart entries are implemented; only Windows was exercised during
-  development.
+- Windows, macOS and Linux autostart entries are implemented. Windows and Linux (Node 24, Debian
+  container: CLI setup/uninstall and the daemon end-to-end) were exercised; the macOS LaunchAgent
+  was not.
 
 ## Credits & license
 
