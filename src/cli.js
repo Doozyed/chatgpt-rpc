@@ -175,6 +175,9 @@ async function cmdDoctor() {
   const major = Number(process.versions.node.split('.')[0]);
   report(major >= 18 ? ok(`node ${process.version}`) : fail(`node ${process.version} (need 18 or newer)`));
 
+  const autostartHow = process.platform === 'win32' ? 'Registry Run key' : process.platform === 'darwin' ? 'LaunchAgent' : 'systemd user unit';
+  report(ok(`platform ${process.platform} ${process.arch} (autostart: ${autostartHow})`));
+
   if (!exists) report(warn(`config: ${configPath()} does not exist yet (defaults are in use; run setup)`));
   else if (error) report(fail(`config: ${configPath()} is not valid JSON (${error}) — defaults are in use`));
   else report(ok(`config: ${configPath()}`));
